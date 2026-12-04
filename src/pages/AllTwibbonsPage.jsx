@@ -1,38 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import { fetchTwibbons } from '../lib/api';
+import { TWIBBONS, TWIBBON_CATEGORIES } from '../data/twibbons';
 import TwibbonCard from '../components/TwibbonCard';
 
 export default function AllTwibbonsPage() {
-  const [twibbons, setTwibbons] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const twibbons = TWIBBONS;
+  const categories = TWIBBON_CATEGORIES;
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('terbaru');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
-      try {
-        const data = await fetchTwibbons({ active: true });
-        if (!cancelled) {
-          setTwibbons(data.twibbons || []);
-          setCategories(['Semua', ...(data.categories || [])]);
-        }
-      } catch (err) {
-        if (!cancelled) setError(err.message || 'Gagal memuat galeri Twibbon.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -106,24 +82,7 @@ export default function AllTwibbonsPage() {
         </div>
       </div>
 
-      {loading ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div
-              key={n}
-              className="bg-white rounded-2xl border border-slate-200 p-4 animate-pulse space-y-4"
-            >
-              <div className="aspect-square rounded-xl bg-slate-200" />
-              <div className="h-5 w-2/3 bg-slate-200 rounded" />
-              <div className="h-11 w-full bg-slate-200 rounded-xl" />
-            </div>
-          ))}
-        </div>
-      ) : error ? (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-6 text-center">
-          <p className="font-bold">{error}</p>
-        </div>
-      ) : filtered.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
           <p className="text-lg font-bold text-navy-900">Belum ada Twibbon yang cocok</p>
           <p className="text-sm text-slate-600 mt-1">

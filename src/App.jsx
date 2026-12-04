@@ -5,7 +5,6 @@ import HomePage from './pages/HomePage';
 import AllTwibbonsPage from './pages/AllTwibbonsPage';
 import TwibbonDetailPage from './pages/TwibbonDetailPage';
 import EditorPage from './pages/EditorPage';
-import AdminPage from './pages/AdminPage';
 
 export default function App() {
   return (
@@ -21,7 +20,6 @@ export default function App() {
             <Route path="/buat/:id" element={<EditorPage />} />
             <Route path="/setup" element={<EditorPage />} />
             <Route path="/setup/:id" element={<EditorPage />} />
-            <Route path="/admin" element={<AdminPage />} />
           </Routes>
         </main>
         <Footer />

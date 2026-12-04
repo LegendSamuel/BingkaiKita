@@ -19,11 +19,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import {
-  fetchTwibbon,
-  fetchTwibbons,
-  recordTwibbonUsage,
-} from '../lib/api';
+import { TWIBBONS } from '../data/twibbons';
 
 const INITIAL_TRANSFORM = {
   offsetX: 0,
@@ -108,42 +104,12 @@ export default function EditorPage() {
   const pointersRef = useRef(new Map());
   const pinchStartRef = useRef(null);
 
-  // Load active twibbons list and selected twibbon
+  // Twibbon tersimpan langsung di proyek, jadi langsung tersedia tanpa API.
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoadingList(true);
-      try {
-        const listRes = await fetchTwibbons({ active: true });
-        if (cancelled) return;
-        const activeList = listRes.twibbons || [];
-        setTwibbons(activeList);
-
-        if (id) {
-          const found = activeList.find((t) => t.id === id);
-          if (found) {
-            setSelectedTwibbon(found);
-          } else {
-            const single = await fetchTwibbon(id);
-            if (!cancelled && single?.twibbon) {
-              setSelectedTwibbon(single.twibbon);
-            }
-          }
-        } else if (activeList.length > 0) {
-          setSelectedTwibbon(activeList[0]);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setFrameError(err.message || 'Gagal memuat daftar desain Twibbon.');
-        }
-      } finally {
-        if (!cancelled) setLoadingList(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
+    const activeList = TWIBBONS.filter((twibbon) => twibbon.active);
+    setTwibbons(activeList);
+    setSelectedTwibbon(activeList.find((twibbon) => twibbon.id === id) || activeList[0] || null);
+    setLoadingList(false);
   }, [id]);
 
   // Load frame PNG image whenever selectedTwibbon changes
@@ -455,9 +421,6 @@ export default function EditorPage() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
       setExportSuccess(true);
-      if (selectedTwibbon) {
-        recordTwibbonUsage(selectedTwibbon.id);
-      }
     } catch (err) {
       setExportError(
         err.message || 'Unduhan tidak berhasil. Silakan coba beberapa saat lagi.'

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Frame, Lock, ShieldCheck } from 'lucide-react';
+import { Frame, Lock } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -36,15 +36,6 @@ export default function Footer() {
             <li>
               <Link to="/setup" className="hover:text-white transition-colors">
                 Mulai Buat Twibbon
-              </Link>
-            </li>
-            <li>
-              <Link
-                to="/admin"
-                className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
-              >
-                <ShieldCheck className="w-4 h-4 text-sky-400" />
-                Panel Admin
               </Link>
             </li>
           </ul>

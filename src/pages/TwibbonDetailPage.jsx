@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -10,36 +10,14 @@ import {
   Tag,
   Users,
 } from 'lucide-react';
-import { fetchTwibbon } from '../lib/api';
+import { TWIBBONS } from '../data/twibbons';
 import QrCodeModal from '../components/QrCodeModal';
 
 export default function TwibbonDetailPage() {
   const { id } = useParams();
-  const [twibbon, setTwibbon] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const twibbon = TWIBBONS.find((item) => item.id === id);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
-      setError('');
-      try {
-        const data = await fetchTwibbon(id);
-        if (!cancelled) setTwibbon(data.twibbon);
-      } catch (err) {
-        if (!cancelled) setError(err.message || 'Desain Twibbon tidak ditemukan.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
 
   const handleShareLink = async () => {
     const shareUrl = window.location.href;
@@ -64,30 +42,14 @@ export default function TwibbonDetailPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 animate-pulse grid gap-8 md:grid-cols-2">
-          <div className="aspect-square rounded-2xl bg-slate-200" />
-          <div className="space-y-4">
-            <div className="h-6 w-32 bg-slate-200 rounded-full" />
-            <div className="h-9 w-3/4 bg-slate-200 rounded" />
-            <div className="h-20 w-full bg-slate-100 rounded" />
-            <div className="h-14 w-full bg-slate-200 rounded-2xl" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !twibbon) {
+  if (!twibbon) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
           <h1 className="text-2xl font-extrabold text-navy-900">
             Twibbon Tidak Ditemukan
           </h1>
-          <p className="mt-2 text-slate-600">{error}</p>
+          <p className="mt-2 text-slate-600">Desain Twibbon tidak tersedia.</p>
           <Link
             to="/semua-twibbon"
             className="mt-6 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-navy-900 text-white font-bold"
