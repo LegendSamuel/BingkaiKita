@@ -29,7 +29,9 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 
 ensureDirectories();
-seedIfEmpty();
+if (!process.env.VERCEL) {
+  seedIfEmpty();
+}
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -337,8 +339,8 @@ app.delete('/api/twibbons/:id', requireAdmin, (req, res) => {
   return res.json({ deleted: removed.id });
 });
 
-// Serve built frontend in production
-if (fs.existsSync(DIST_DIR)) {
+// Serve built frontend in production (local non-Vercel)
+if (!process.env.VERCEL && fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
@@ -348,6 +350,10 @@ if (fs.existsSync(DIST_DIR)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`BingkaiKita server running at http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`BingkaiKita server running at http://localhost:${PORT}`);
+  });
+}
+
+export default app;
