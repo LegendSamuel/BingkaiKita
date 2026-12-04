@@ -14,6 +14,7 @@ import {
   RotateCw,
   Share2,
   Sparkles,
+  SwitchCamera,
   X,
   ZoomIn,
   ZoomOut,
@@ -93,6 +94,7 @@ export default function EditorPage() {
 
   const [showFramePicker, setShowFramePicker] = useState(false);
   const [showCameraModal, setShowCameraModal] = useState(false);
+  const [cameraFacingMode, setCameraFacingMode] = useState('user');
   const [cameraError, setCameraError] = useState('');
 
   const canvasRef = useRef(null);
@@ -242,27 +244,50 @@ export default function EditorPage() {
       });
   }, []);
 
-  const openCamera = async () => {
+  const startCameraStream = async (mode) => {
     setCameraError('');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       cameraInputRef.current?.click();
-      return;
+      return false;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user' },
+        video: { facingMode: { ideal: mode } },
         audio: false,
       });
       streamRef.current = stream;
+      setCameraFacingMode(mode);
       setShowCameraModal(true);
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
       }, 60);
+      return true;
     } catch {
+      return false;
+    }
+  };
+
+  const openCamera = async () => {
+    const started = await startCameraStream(cameraFacingMode);
+    if (!started) {
       // Fallback to native mobile camera input
       cameraInputRef.current?.click();
+    }
+  };
+
+  const switchCamera = async () => {
+    const nextMode = cameraFacingMode === 'user' ? 'environment' : 'user';
+    const started = await startCameraStream(nextMode);
+    if (!started) {
+      setCameraError(
+        'Kamera belakang/depan tidak tersedia atau izin kamera ditolak di perangkat ini.'
+      );
     }
   };
 
@@ -284,6 +309,10 @@ export default function EditorPage() {
     tempCanvas.width = video.videoWidth;
     tempCanvas.height = video.videoHeight;
     const ctx = tempCanvas.getContext('2d');
+    if (cameraFacingMode === 'user') {
+      ctx.translate(tempCanvas.width, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.drawImage(video, 0, 0);
     tempCanvas.toBlob(
       (blob) => {
@@ -646,7 +675,7 @@ export default function EditorPage() {
             ref={cameraInputRef}
             type="file"
             accept="image/*"
-            capture="user"
+            capture
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -956,27 +985,45 @@ export default function EditorPage() {
               {cameraError && (
                 <p className="text-sm text-rose-600 font-semibold">{cameraError}</p>
               )}
-              <div className="rounded-2xl overflow-hidden bg-slate-900 aspect-square flex items-center justify-center">
+              <div className="rounded-2xl overflow-hidden bg-slate-900 aspect-square flex items-center justify-center relative">
                 <video
                   ref={videoRef}
                   autoPlay
                   playsInline
                   muted
-                  className="w-full h-full object-cover"
+                  className={`w-full h-full object-cover ${
+                    cameraFacingMode === 'user' ? 'scale-x-[-1]' : ''
+                  }`}
                 />
+                <button
+                  type="button"
+                  onClick={switchCamera}
+                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/75 hover:bg-slate-900 text-white text-xs font-bold backdrop-blur-xs border border-white/20 cursor-pointer"
+                >
+                  <SwitchCamera className="w-4 h-4" />
+                  {cameraFacingMode === 'user' ? 'Kamera Belakang' : 'Kamera Depan'}
+                </button>
               </div>
-              <div className="flex gap-3">
+              <div className="flex gap-2.5">
                 <button
                   type="button"
                   onClick={closeCamera}
-                  className="flex-1 px-4 py-3.5 rounded-2xl border border-slate-200 font-bold text-slate-700 cursor-pointer"
+                  className="px-4 py-3.5 rounded-2xl border border-slate-200 font-bold text-slate-700 text-sm cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
+                  onClick={switchCamera}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-navy-900 font-bold text-sm cursor-pointer"
+                >
+                  <SwitchCamera className="w-4 h-4" />
+                  Ganti Kamera
+                </button>
+                <button
+                  type="button"
                   onClick={captureFromCamera}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm cursor-pointer"
                 >
                   <Camera className="w-5 h-5" />
                   Ambil Foto
