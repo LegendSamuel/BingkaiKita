@@ -1,5 +1,7 @@
+'use client';
+
 import { useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from '../lib/router';
 import { Frame, Menu, X } from 'lucide-react';
 
 export default function Navbar() {

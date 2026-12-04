@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom';
+'use client';
+
+import { Link } from '../lib/router';
 import { Sparkles, Users } from 'lucide-react';
 
 export default function TwibbonCard({ twibbon }) {

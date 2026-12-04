@@ -1,5 +1,7 @@
+'use client';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from '../lib/router';
 import {
   AlertCircle,
   Camera,
@@ -70,7 +72,9 @@ function loadImage(src, { crossOrigin } = {}) {
 }
 
 export default function EditorPage() {
-  const { id } = useParams();
+  const routeParams = useParams();
+  const rawId = routeParams?.id;
+  const id = Array.isArray(rawId) ? rawId[0] : rawId;
   const navigate = useNavigate();
 
   const [twibbons, setTwibbons] = useState([]);

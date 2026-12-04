@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom';
+'use client';
+
+import { Link } from '../lib/router';
 import { Frame, Lock } from 'lucide-react';
 
 export default function Footer() {
