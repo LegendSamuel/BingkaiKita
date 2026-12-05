@@ -16,7 +16,6 @@ import {
   RotateCw,
   Share2,
   Sparkles,
-  SwitchCamera,
   X,
   ZoomIn,
   ZoomOut,
@@ -93,15 +92,10 @@ export default function EditorPage() {
   const [shareMessage, setShareMessage] = useState('');
 
   const [showFramePicker, setShowFramePicker] = useState(false);
-  const [showCameraModal, setShowCameraModal] = useState(false);
-  const [cameraFacingMode, setCameraFacingMode] = useState('user');
-  const [cameraError, setCameraError] = useState('');
 
   const canvasRef = useRef(null);
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
   const photoObjectUrlRef = useRef(null);
 
   // Pointer tracking for drag & pinch-to-zoom
@@ -145,9 +139,6 @@ export default function EditorPage() {
     return () => {
       if (photoObjectUrlRef.current) {
         URL.revokeObjectURL(photoObjectUrlRef.current);
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
       }
     };
   }, []);
@@ -195,110 +186,41 @@ export default function EditorPage() {
       return;
     }
 
-    if (photoObjectUrlRef.current) {
-      URL.revokeObjectURL(photoObjectUrlRef.current);
-    }
+    const loadPhoto = async () => {
+      let photoBlob = file;
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+          const normalizedCanvas = document.createElement('canvas');
+          normalizedCanvas.width = bitmap.width;
+          normalizedCanvas.height = bitmap.height;
+          normalizedCanvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+          bitmap.close();
+          photoBlob = await new Promise((resolve) =>
+            normalizedCanvas.toBlob((blob) => resolve(blob || file), 'image/png')
+          );
+        } catch {
+          // Let the browser's image decoder handle formats it can read directly.
+        }
+      }
 
-    const objectUrl = URL.createObjectURL(file);
-    photoObjectUrlRef.current = objectUrl;
+      if (photoObjectUrlRef.current) URL.revokeObjectURL(photoObjectUrlRef.current);
+      const objectUrl = URL.createObjectURL(photoBlob);
+      photoObjectUrlRef.current = objectUrl;
+      const img = await loadImage(objectUrl);
+      setPhotoImg(img);
+      setTransform(INITIAL_TRANSFORM);
+    };
 
-    loadImage(objectUrl)
-      .then((img) => {
-        setPhotoImg(img);
-        setTransform(INITIAL_TRANSFORM);
-      })
-      .catch(() => {
-        setPhotoError(
-          'Maaf, foto gagal dimuat atau file rusak. Silakan coba pilih foto lain.'
-        );
-      });
+    loadPhoto().catch(() => {
+      setPhotoError(
+        'Maaf, foto gagal dimuat atau file rusak. Silakan coba pilih foto lain.'
+      );
+    });
   }, []);
 
-  const startCameraStream = async (mode) => {
-    setCameraError('');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      cameraInputRef.current?.click();
-      return false;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: mode } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      setCameraFacingMode(mode);
-      setShowCameraModal(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-      }, 60);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
-  const openCamera = async () => {
-    const started = await startCameraStream(cameraFacingMode);
-    if (!started) {
-      // Fallback to native mobile camera input
-      cameraInputRef.current?.click();
-    }
-  };
-
-  const switchCamera = async () => {
-    const nextMode = cameraFacingMode === 'user' ? 'environment' : 'user';
-    const started = await startCameraStream(nextMode);
-    if (!started) {
-      setCameraError(
-        'Kamera belakang/depan tidak tersedia atau izin kamera ditolak di perangkat ini.'
-      );
-    }
-  };
-
-  const closeCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    setShowCameraModal(false);
-  };
-
-  const captureFromCamera = () => {
-    const video = videoRef.current;
-    if (!video || !video.videoWidth) {
-      setCameraError('Kamera belum siap. Tunggu sebentar lalu coba lagi.');
-      return;
-    }
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = video.videoWidth;
-    tempCanvas.height = video.videoHeight;
-    const ctx = tempCanvas.getContext('2d');
-    if (cameraFacingMode === 'user') {
-      ctx.translate(tempCanvas.width, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(video, 0, 0);
-    tempCanvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          setCameraError('Gagal mengambil gambar dari kamera.');
-          return;
-        }
-        const file = new File([blob], `kamera-${Date.now()}.png`, {
-          type: 'image/png',
-        });
-        handlePhotoFile(file);
-        closeCamera();
-      },
-      'image/png',
-      1
-    );
+  const openCamera = () => {
+    cameraInputRef.current?.click();
   };
 
   // Canvas pointer events (drag & pinch zoom)
@@ -642,7 +564,7 @@ export default function EditorPage() {
             ref={cameraInputRef}
             type="file"
             accept="image/*"
-            capture
+            capture="environment"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -931,75 +853,7 @@ export default function EditorPage() {
         </div>
       )}
 
-      {/* Modal Kamera Langsung */}
-      {showCameraModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-navy-900">
-                Ambil Foto dari Kamera
-              </h3>
-              <button
-                type="button"
-                onClick={closeCamera}
-                className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 cursor-pointer"
-                aria-label="Tutup kamera"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-5 space-y-4">
-              {cameraError && (
-                <p className="text-sm text-rose-600 font-semibold">{cameraError}</p>
-              )}
-              <div className="rounded-2xl overflow-hidden bg-slate-900 aspect-square flex items-center justify-center relative">
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className={`w-full h-full object-cover ${
-                    cameraFacingMode === 'user' ? 'scale-x-[-1]' : ''
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={switchCamera}
-                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/75 hover:bg-slate-900 text-white text-xs font-bold backdrop-blur-xs border border-white/20 cursor-pointer"
-                >
-                  <SwitchCamera className="w-4 h-4" />
-                  {cameraFacingMode === 'user' ? 'Kamera Belakang' : 'Kamera Depan'}
-                </button>
-              </div>
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={closeCamera}
-                  className="px-4 py-3.5 rounded-2xl border border-slate-200 font-bold text-slate-700 text-sm cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={switchCamera}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-navy-900 font-bold text-sm cursor-pointer"
-                >
-                  <SwitchCamera className="w-4 h-4" />
-                  Ganti Kamera
-                </button>
-                <button
-                  type="button"
-                  onClick={captureFromCamera}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm cursor-pointer"
-                >
-                  <Camera className="w-5 h-5" />
-                  Ambil Foto
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+
     </div>
   );
 }
